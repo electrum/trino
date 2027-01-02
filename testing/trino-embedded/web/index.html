@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trino + Iceberg Playground</title>
+  <link rel="stylesheet" href="./playground.css">
+  <script src="./coi-serviceworker.js"></script>
+</head>
+<body>
+  <!-- Shared, local icon set -->
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3M7 8l5-5 5 5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m9 15 6-6M7 10l-3 3a5 5 0 0 0 7 7l3-3m3-3 3-3a5 5 0 0 0-7-7l-3 3"/></symbol>
+    <symbol id="i-format" viewBox="0 0 24 24"><path d="M3 5h18M8 10h10M8 15h13M3 20h12"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-ice" viewBox="0 0 24 24"><path d="M2 17 9 5l3 5 3-4 7 11H2Zm5 0 5-7 4 7M5 21h14"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v11H3z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l14-8z" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7" stroke-width="2.5"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 7v5m-7 4v-4h14v4"/></symbol>
+    <symbol id="i-shell" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
+    <symbol id="i-logs" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 5v5h5m-5 0a9 9 0 1 1 2 8M12 7v5l3 2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V3H3v12h3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.2"/></symbol>
+  </svg>
+
+  <div id="app" class="app-shell" data-engine="booting">
+    <header class="topbar">
+      <button id="btn-sidebar" class="icon-btn" aria-controls="sidebar" aria-expanded="true" aria-label="Toggle catalogs" title="Toggle catalogs" data-icon="sidebar"></button>
+      <div class="brand">
+        <!-- Trino's Web UI logo, inlined for standalone distribution -->
+        <svg class="brand-mark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42.1 62.45"><defs><style>.cls-1{fill:#fff;}.cls-2{fill:#dd00a1;}.cls-3{fill:#f9d8d2;}.cls-4{fill:#10110e;}.cls-5{fill:#e5e5e5;}.cls-6{fill:#8accce;opacity:0.2;isolation:isolate;}.cls-7{fill:#515151;}</style></defs><path class="cls-1" d="M14.24,55.36c.92-.61-1.49-.38-1.69-.79a15,15,0,0,1-2.82-.51C8,53.62,3.9,50.85,3.47,48.25s0-7.65,1.83-10.61A17,17,0,0,1,9.73,33S6.16,24.51,5.85,18.1,6,.21,10.24,0s3.49,10.48,2.82,17.43a89.47,89.47,0,0,0-.21,13.89,19.45,19.45,0,0,1,5.51-.92,21.2,21.2,0,0,1,4.9.46S24.58,21,29,14.86,38,2.4,41,4.19s-.81,8.19-3.46,11.52-7.25,8.33-8.78,11a47.26,47.26,0,0,0-2.65,5.51,15,15,0,0,1,6.4,6.32c2.07,4.28,2.27,9.59,1.15,11.83a8.1,8.1,0,0,1-5.61,4c-1.32.1-6.91,1.48-6.91,1.48Z"/><path class="cls-2" d="M24,30.94s3.33-8.7,6.32-13.6,7-8.59,8.26-7.84S36,14.85,32.66,19.32a112.3,112.3,0,0,0-7.44,12.37Z"/><path class="cls-2" d="M10.64,32.44l.95-.75s-.13-8.7,0-14S12,5.78,10.23,5.85,7.23,11,7.92,18.23A86.92,86.92,0,0,0,10.64,32.44Z"/><circle class="cls-3" cx="7.65" cy="49.17" r="1.94"/><circle class="cls-3" cx="30.57" cy="49.17" r="1.94"/><path class="cls-4" d="M22.33,49a.19.19,0,0,0-.25,0h0s-.57,1-1.41,1.06a2.11,2.11,0,0,1-1.5-.7V48c.54-.29,1.41-1.19,1.41-1.5a1.4,1.4,0,0,0-1.5-1.09c-1,0-1.7.65-1.7,1.19s1.1,1.23,1.41,1.44v1.45a1.77,1.77,0,0,1-1.3.7c-.8,0-1.4-1.08-1.4-1.09a.19.19,0,0,0-.25-.08h0a.18.18,0,0,0-.08.23h0c0,.06.71,1.29,1.73,1.29a2.07,2.07,0,0,0,1.5-.72,2.46,2.46,0,0,0,1.59.73h.14a2.47,2.47,0,0,0,1.71-1.25.18.18,0,0,0,0-.25A.24.24,0,0,0,22.33,49Z"/><path class="cls-5" d="M9.73,33S7,26,6.42,22.29s-1-9.78-.3-13.85A46.3,46.3,0,0,1,7.31,2.85S6,12.34,6.49,16.49,9.73,33,9.73,33Z"/><path class="cls-5" d="M23.26,30.85s2-10.59,4.91-14.76S34.73,6.9,36.52,5.62l1.82-1.28S31,12,28.17,18.34,23.26,30.85,23.26,30.85Z"/><path class="cls-4" d="M11.6,42.85a1.52,1.52,0,1,0,1.52,1.52h0a1.52,1.52,0,0,0-1.5-1.52Zm.4,1.41a.42.42,0,1,1,.42-.42h0a.42.42,0,0,1-.41.43h0Z"/><path class="cls-4" d="M26.55,42.85a1.52,1.52,0,1,0,1.51,1.53h0a1.52,1.52,0,0,0-1.51-1.53ZM27,44.26a.42.42,0,0,1-.43-.41h0a.43.43,0,0,1,.41-.43.42.42,0,0,1,.43.41h0a.41.41,0,0,1-.4.42h0Z"/><ellipse class="cls-6" cx="19.36" cy="44.95" rx="14.1" ry="10.16"/><path class="cls-1" d="M36.43,39.3V32.58a2.46,2.46,0,0,0,1.91-2.29,2.65,2.65,0,0,0-5.27,0A2.48,2.48,0,0,0,35,32.58v6.55h-.2c-2-6.94-7.91-11.28-15.63-11.28S5.51,32.15,3.55,39.13H2.88A2.76,2.76,0,0,0,0,41.71v5.14a2.75,2.75,0,0,0,2.88,2.59h.91a13,13,0,0,0,3.59,5.11L6.09,55.72A.78.78,0,0,0,6,56.82l0,0H6c2.93,3.53,7.72,5.6,13.13,5.6s10.21-2,13.14-5.6a.79.79,0,0,0-.09-1.11h0l-1.3-1.19a13,13,0,0,0,3.59-5.08h1a2.74,2.74,0,0,0,2.87-2.6V41.71A2.58,2.58,0,0,0,36.43,39.3Zm-17.26-4c7.14,0,12.94,4.7,12.94,10.47,0,6.25-6.51,9-12.94,9S6.23,52,6.23,45.72C6.23,40,12,35.25,19.17,35.25Z"/><path class="cls-7" d="M36.91,45.16H35v-1a18.61,18.61,0,0,0-.39-3.79h.82a1.35,1.35,0,0,1,1.44,1.25h0Z"/><path class="cls-7" d="M35.47,48.18h-1A16.13,16.13,0,0,0,34.89,46h2v.85a1.34,1.34,0,0,1-1.36,1.32h-.06Z"/><path class="cls-7" d="M19.17,61.1c-4.79,0-9.06-1.72-11.74-4.78l1.3-1.21a17.87,17.87,0,0,0,10.4,3,17.73,17.73,0,0,0,10.4-3l1.35,1.21C28.23,59.38,24,61.1,19.17,61.1Z"/><path class="cls-7" d="M2.88,40.42h.85a19.33,19.33,0,0,0-.38,3.79,8.34,8.34,0,0,0,0,1H1.49v-3.5a1.27,1.27,0,0,1,1.24-1.29Z"/><path d="M19.17,34.39a17.66,17.66,0,0,0-4.79.69V29.85a17.23,17.23,0,0,1,4.79-.64,17.3,17.3,0,0,1,4.8.64v5.26A15.91,15.91,0,0,0,19.17,34.39Z"/><path class="cls-7" d="M1.44,46h2a17.56,17.56,0,0,0,.43,2.16h-1a1.35,1.35,0,0,1-1.44-1.25h0V46Z"/><ellipse class="cls-7" cx="35.71" cy="30.29" rx="1.2" ry="1.08"/></svg>
+
+        <h1>Trino <span>+</span> Iceberg <span class="brand-suffix">Playground</span></h1>
+      </div>
+      <div class="runtime">
+        <span class="telemetry" data-icon="download"><span id="net-stat">0 B</span></span>
+        <div id="engine-status">
+          <span class="status-dot"></span><span id="status-text" role="status">Starting Trino</span>
+          <span id="status-percent" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="imports">
+        <button id="btn-upload-top" class="btn btn-secondary" data-icon="upload" title="Import CSV, TSV, JSON or NDJSON" aria-label="Import file" disabled>Import file</button>
+        <button id="btn-load-url" class="btn btn-secondary" data-icon="link" title="Import from URL" aria-label="Import from URL" disabled>URL</button>
+        <input id="file-input" type="file" accept=".csv,.tsv,.json,.ndjson,.jsonl,.txt" multiple hidden>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside id="sidebar" class="sidebar" aria-label="Catalog explorer">
+        <div class="sidebar-header">
+          <h2>Catalogs</h2>
+          <button id="btn-refresh-catalogs" class="icon-btn" data-icon="refresh" title="Refresh catalogs" aria-label="Refresh catalogs" disabled></button>
+        </div>
+        <div id="catalog-tree" class="catalog-tree">
+          <div class="catalog-skeleton" aria-label="Loading catalogs"><span></span><span></span><span></span><span></span></div>
+        </div>
+        <button id="dropzone" class="dropzone" data-icon="upload" disabled>
+          <strong id="drop-label">Import when Trino is ready</strong>
+          <span>CSV, TSV, JSON, NDJSON</span>
+          <span>Parquet in <code>iceberg.demo</code></span>
+        </button>
+        <footer class="sidebar-footer">
+          <strong data-icon="shell">Local runtime</strong>
+          <span>Trino 485 · Iceberg v2</span>
+          <span>OpenJDK 25 · WebAssembly</span>
+        </footer>
+      </aside>
+
+      <main class="main-pane">
+        <section class="presets-bar" aria-label="Iceberg tour">
+          <h2 data-icon="ice">Iceberg Tour</h2>
+          <div id="presets-list" class="presets-list"></div>
+        </section>
+
+        <div id="split" class="split">
+          <section id="editor" class="editor-section" aria-label="SQL editor">
+            <div class="editor-toolbar">
+              <div class="editor-actions">
+                <button id="btn-run" class="btn btn-primary" disabled title="Run SQL (Ctrl+Enter or Cmd+Enter)">
+                  <span class="run-action" data-icon="play">Run Query <kbd id="shortcut">Ctrl Enter</kbd></span>
+                  <span class="run-starting"><span class="boot-spinner" aria-hidden="true"></span>Starting Trino…</span>
+                </button>
+                <button id="btn-cancel" class="btn" data-icon="stop" hidden><span>Cancel</span></button>
+                <button id="btn-explain" class="btn btn-secondary" data-icon="plan" disabled title="Show Trino execution plan">Explain</button>
+                <button id="btn-format" class="btn" data-icon="format" disabled title="Format SQL" aria-label="Format SQL">Format</button>
+                <button id="btn-share" class="btn" data-icon="link" title="Copy link to this SQL" aria-label="Share SQL">Share</button>
+                <button id="btn-clear" class="btn">Clear</button>
+              </div>
+              <span id="ctx-badge" data-icon="database" title="Current catalog and schema"><span id="context">iceberg.demo</span></span>
+              <label class="history" data-icon="history" title="Query history">
+                <select id="history-select" aria-label="Query history"><option value="">History (0)</option></select>
+              </label>
+            </div>
+            <div class="editor-wrap">
+              <div id="line-numbers" class="line-numbers" aria-hidden="true">1</div>
+              <div class="code-area">
+                <pre id="highlight" aria-hidden="true"></pre>
+                <textarea id="sql-editor" aria-label="SQL" aria-keyshortcuts="Control+Enter Meta+Enter Control+Space" aria-autocomplete="list" aria-controls="completions" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off" placeholder="Write a Trino SQL statement…"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <div id="splitter" role="separator" tabindex="0" aria-label="Resize SQL editor" aria-controls="editor" aria-orientation="horizontal" aria-valuenow="45" title="Drag or use arrow keys to resize. Double-click to reset."></div>
+
+          <section class="results-section" aria-label="Query output">
+            <div class="tabs" role="tablist" aria-label="Output views">
+              <button class="tab active" data-tab="results" data-icon="table" role="tab" aria-selected="true">Results <span id="tab-results-badge" class="tab-badge"></span></button>
+              <button class="tab" data-tab="plan" data-icon="plan" role="tab" aria-selected="false">Query Plan</button>
+              <button class="tab" data-tab="storage" data-icon="folder" role="tab" aria-selected="false">Storage</button>
+              <button class="tab" data-tab="shell" data-icon="shell" role="tab" aria-selected="false">SQL Shell</button>
+              <button class="tab" data-tab="logs" data-icon="logs" role="tab" aria-selected="false">Engine Logs <span id="tab-logs-badge" class="tab-badge">0</span></button>
+            </div>
+
+            <div id="panel-results" class="panel active" role="tabpanel">
+              <div id="results-meta" class="results-meta hidden">
+                <span id="query-stats" role="status"></span>
+                <div id="grid-actions" class="hidden">
+                  <label class="filter" data-icon="search"><input id="result-filter" type="search" placeholder="Filter rows…" aria-label="Filter result rows"></label>
+                  <button id="btn-export-csv" class="btn" data-icon="download" title="Download all rows as CSV">CSV</button>
+                  <button id="btn-copy-json" class="btn" data-icon="copy" title="Copy all rows as JSON">JSON</button>
+                </div>
+              </div>
+              <div id="results-empty" class="empty-state">
+                <div class="empty-hero">
+                  <svg class="iceberg" viewBox="0 0 380 102" fill="none" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#fc80c5"/><stop offset="1" stop-color="#9e4c93"/></linearGradient>
+                      <linearGradient id="glacier" x2="0" y2="1"><stop stop-color="#bff5ff"/><stop offset="1" stop-color="#46afc8"/></linearGradient>
+                    </defs>
+                    <circle fill="url(#dusk)" cx="222" cy="43" r="28"/>
+                    <path stroke="#5c8eaa" opacity=".55" d="M29 72h322M61 78h54m-23 6h68m85-5h78m-98 7h58m-27-54h28m-17 5h39M84 49h25m-10 5h28"/>
+                    <path fill="#326887" d="m62 72 34-9 13 3 39-18 20 24zm156 0 28-23 15 7 12-2 40 18z"/>
+                    <path fill="url(#glacier)" d="m100 72 41-29 13-1 27-35 27 16 17 30 19 4 30 15Z"/>
+                    <path fill="#237c9e" d="m181 7 27 16 17 30 19 4 30 15h-98l13-24z"/>
+                    <path fill="#54bdcf" d="m181 7 8 41-13 24h-36z"/>
+                    <path fill="#dbfaff" d="m100 72 41-29 13-1-14 9zm54-30 27-35-11 24z"/>
+                    <path fill="#184863" d="m189 48 26 24h-39zm19-25 17 30-8 19zm17 30 19 4 30 15-32-8z"/>
+                    <path stroke="#69cdda" stroke-linecap="round" opacity=".6" d="M122 77h96m11 0h21m-80 6h58m-90 6h45m12 0h14m-45 6h30"/>
+                  </svg>
+                  <h2 id="empty-title" class="boot-heading"><span id="boot-spinner" class="boot-spinner" aria-hidden="true"></span><span id="empty-title-text">Starting Trino</span></h2>
+                  <p id="empty-subtitle">Edit SQL or preview a tour step while Trino starts.</p>
+                  <div id="boot-progress" hidden>
+                    <div id="boot-transfer">
+                      <strong id="boot-percent"></strong>
+                      <span id="boot-bytes">0 B transferred</span>
+                      <span id="boot-elapsed">0.0s elapsed</span>
+                    </div>
+                    <div id="boot-bar" class="progress-track" role="progressbar" aria-label="Loading runtime">
+                      <div id="boot-bar-fill" class="progress-fill"></div>
+                    </div>
+                    <ol class="boot-steps">
+                      <li class="boot-step" data-step="manifests" aria-current="step">Manifests</li>
+                      <li class="boot-step" data-step="wasm_init">OpenJDK 25</li>
+                      <li class="boot-step" data-step="trino_boot">Trino + Iceberg</li>
+                      <li class="boot-step" data-step="catalogs">Catalogs</li>
+                    </ol>
+                  </div>
+                  <div id="quick-actions" class="hidden">
+                    <button id="quick-tour" data-icon="ice"><strong>Start Iceberg Tour</strong><span>Load step 1 of 6</span></button>
+                    <button id="quick-tpcds" data-icon="table"><strong>Explore TPC-DS</strong><span>Query tpcds.tiny</span></button>
+                    <button id="quick-catalogs" data-icon="database"><strong>List catalogs</strong><span>SHOW CATALOGS</span></button>
+                    <button id="quick-file" data-icon="upload"><strong>Import a file</strong><span>Create a table</span></button>
+                  </div>
+                </div>
+              </div>
+              <div id="query-progress" hidden>
+                <div id="query-id"></div>
+                <div class="query-heading">
+                  <span class="query-badge">
+                    <span class="boot-spinner" aria-hidden="true"></span>
+                    <span id="query-state" role="status"></span>
+                  </span>
+                  <span id="query-elapsed" role="timer"></span>
+                  <span id="query-statement" role="status"></span>
+                  <span id="query-drivers"></span>
+                </div>
+                <div id="query-bar" class="progress-track" role="progressbar" aria-label="Drivers completed">
+                  <div class="progress-fill"></div>
+                </div>
+                <div id="query-metrics"></div>
+              </div>
+              <div id="results-error" class="error-box hidden" role="alert"></div>
+              <div id="confirmation" class="banner hidden" data-icon="check" role="status"><span></span></div>
+              <div id="snapshot-hint" class="banner hidden" data-icon="history">
+                <span><strong>Time travel</strong> · Choose “Query version” to run <code>FOR VERSION AS OF</code> on a snapshot.</span>
+              </div>
+              <div id="results-table-wrap" class="table-wrap hidden">
+                <table id="results-table" class="results-table" aria-label="Query results"></table>
+              </div>
+            </div>
+
+            <div id="panel-plan" class="panel" role="tabpanel">
+              <div class="plan-toolbar">
+                <div class="plan-type-group">
+                  <button class="btn plan-mode active" data-plan-mode="DISTRIBUTED">Distributed</button>
+                  <button class="btn plan-mode" data-plan-mode="IO">IO</button>
+                </div>
+                <span id="plan-stats"></span>
+              </div>
+              <pre id="plan-output">Choose Explain to inspect the execution plan for your SQL.</pre>
+            </div>
+
+            <div id="panel-storage" class="panel" role="tabpanel">
+              <div class="storage-toolbar">
+                <code>/warehouse</code>
+                <span id="storage-stats" role="status"></span>
+                <button id="btn-refresh-storage" class="btn" data-icon="refresh" disabled>Refresh</button>
+              </div>
+              <div id="storage-empty" class="storage-message" role="status">Waiting for Trino…</div>
+              <div id="storage-browser" hidden>
+                <div id="storage-files" aria-label="Warehouse files"></div>
+                <div id="storage-viewer">
+                  <div class="storage-toolbar">
+                    <button id="btn-files" class="btn" data-icon="chevron">Files</button>
+                    <code id="storage-path"></code>
+                    <span id="storage-format" class="file-badge"></span>
+                    <span id="storage-size"></span>
+                    <button id="btn-copy-file" class="btn" data-icon="copy">Copy</button>
+                    <button id="btn-download-file" class="btn btn-secondary" data-icon="download">Download</button>
+                  </div>
+                  <pre id="storage-preview" tabindex="0" aria-label="File preview"></pre>
+                </div>
+                <div id="storage-hint" class="storage-message" role="status"></div>
+              </div>
+            </div>
+
+            <div id="panel-shell" class="panel" role="tabpanel">
+              <div id="shell-output" role="log"></div>
+              <form id="shell-form">
+                <label for="shell-input">trino&gt;</label>
+                <input id="shell-input" type="text" autocomplete="off" spellcheck="false" placeholder="Enter SQL or .help for commands" disabled>
+              </form>
+            </div>
+
+            <div id="panel-logs" class="panel" role="tabpanel">
+              <div class="logs-toolbar">
+                <span>OpenJDK 25 · stdout / stderr</span>
+                <button id="btn-clear-logs" class="btn">Clear logs</button>
+              </div>
+              <pre id="logs-output"></pre>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="drag-overlay" class="drag-overlay hidden">
+    <div class="drag-overlay-card" data-icon="upload">
+      <h2>Drop files to import</h2>
+      <p>CSV, TSV, JSON and NDJSON become Parquet tables in <code>iceberg.demo</code>.</p>
+    </div>
+  </div>
+
+  <dialog id="url-modal" aria-labelledby="url-modal-title">
+    <form id="url-form">
+      <h2 id="url-modal-title" data-icon="link">Import from URL</h2>
+      <p>Load a CSV, TSV, JSON or NDJSON file into <code>iceberg.demo</code>. The source must allow cross-origin requests.</p>
+      <label>File URL<input id="url-input" type="url" required autofocus placeholder="https://example.com/data.csv"></label>
+      <label>Table name (optional)<input id="url-table-input" type="text" placeholder="Use the file name"></label>
+      <p>Importing replaces any table with the same name.</p>
+      <div class="modal-actions">
+        <button id="btn-url-cancel" type="button" class="btn">Cancel</button>
+        <button id="btn-url-submit" class="btn btn-primary">Create table</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="completions" role="listbox" aria-label="SQL suggestions" hidden></div>
+  <div id="toast-container" role="status"></div>
+  <script type="module" src="./playground.js"></script>
+</body>
+</html>
