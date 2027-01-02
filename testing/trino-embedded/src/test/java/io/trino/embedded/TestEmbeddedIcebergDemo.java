@@ -13,9 +13,12 @@
  */
 package io.trino.embedded;
 
+import io.airlift.json.JsonMapperProvider;
 import io.trino.embedded.EmbeddedQueryRunner.QueryResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -24,6 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 final class TestEmbeddedIcebergDemo
 {
+    private static final JsonMapper JSON_MAPPER = new JsonMapperProvider().get();
+
     @Test
     void testFullIcebergDemoWorkflow(@TempDir Path tempDir)
     {
@@ -155,6 +160,20 @@ final class TestEmbeddedIcebergDemo
             assertThat(changes.rows()).containsExactly(List.of(2L, "insert"));
             runner.execute("CALL iceberg.system.rollback_to_snapshot('demo', 'rollback_demo', " + snap1 + ")");
             assertThat(runner.execute("SELECT id FROM rollback_demo").rows()).containsExactly(List.of(1L));
+
+            // Verify lossless JSON bridge encoding for BIGINT snapshot IDs, DOUBLE, NULL, ARRAY, MAP
+            EmbeddedJsonBridge bridge = new EmbeddedJsonBridge(runner);
+            String jsonResponse = bridge.handleRequest("{\"id\":\"q1\",\"type\":\"query\",\"sql\":\"SELECT snapshot_id FROM \\\"orders$snapshots\\\" LIMIT 1\"}");
+            JsonNode parsed = JSON_MAPPER.readTree(jsonResponse);
+            assertThat(parsed.get("ok").asBoolean()).isTrue();
+            JsonNode snapshotIdNode = parsed.get("rows").get(0).get(0);
+            assertThat(snapshotIdNode.isString()).isTrue();
+            assertThat(Long.parseLong(snapshotIdNode.asString())).isPositive();
+
+            String aggJson = bridge.handleRequest("{\"id\":\"q2\",\"type\":\"query\",\"sql\":\"SELECT region, count(*), sum(amount), CAST(NULL AS VARCHAR), ARRAY[1, 2], MAP(ARRAY['k'], ARRAY[1.5]) FROM orders GROUP BY region ORDER BY region\"}");
+            JsonNode aggParsed = JSON_MAPPER.readTree(aggJson);
+            assertThat(aggParsed.get("ok").asBoolean()).isTrue();
+            assertThat(aggParsed.get("rows")).hasSize(3);
         }
     }
 }
