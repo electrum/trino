@@ -127,6 +127,7 @@
         <module>service/trino-verifier</module>
         <module>testing/trino-benchmark-queries</module>
         <module>testing/trino-benchto-benchmarks</module>
+        <module>testing/trino-embedded</module>
         <module>testing/trino-faulttolerant-tests</module>
         <module>testing/trino-product-tests</module>
         <module>testing/trino-server-dev</module>
